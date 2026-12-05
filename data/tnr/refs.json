@@ -1,0 +1,14 @@
+{
+ "cases_sha256": "dfeb4cc14144b3ca4163d4d97bd20c5cd378fe4dc27a702ac75e662f795d8a55",
+ "sample_sha256": "87b7cbf58bd66cc340f84e8141f6603347682924cfa2a1f2025e7cfa702fd0de",
+ "full": {
+  "identique": 100.0,
+  "erreurs_explicites": 100.0,
+  "troncature": 100.0
+ },
+ "sample": {
+  "identique": 100.0,
+  "erreurs_explicites": 100.0,
+  "troncature": 100.0
+ }
+}
