@@ -1,0 +1,237 @@
+name: firecrawl
+
+x-service: &service
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  gateway:
+    <<: *service
+    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    ports:
+      - "${GATEWAY_BIND:?Set GATEWAY_BIND in .env}:8080"
+    environment:
+      LAN_CIDR: ${LAN_CIDR:?Set LAN_CIDR in .env}
+      # seule variable rendue dans nginx.conf : les $variables de Nginx restent intactes
+      NGINX_ENVSUBST_FILTER: ^LAN_CIDR$$
+    volumes:
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    cpus: 0.25
+    mem_limit: 64m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/v0/health/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    <<: *service
+    image: ghcr.io/firecrawl/firecrawl:2.11.162@sha256:1b223ef18d410f67615f32ccaa3dcedfc26af4286f096247bddca3b624545e63
+    init: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3002"
+      ENV: local
+      USE_DB_AUTHENTICATION: "false"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_HOST: nuq-postgres
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379
+      REDIS_RATE_LIMIT_URL: redis://redis:6379
+      NUQ_RABBITMQ_URL: amqp://rabbitmq:5672
+      PLAYWRIGHT_MICROSERVICE_URL: http://playwright-service:3000/scrape
+      SEARXNG_ENDPOINT: http://searxng:8080
+      # Ollama par son API compatible OpenAI : les appels de résumé et
+      # d'extraction fixent le fournisseur "openai", le fournisseur Ollama natif
+      # ne serait jamais atteint.
+      OPENAI_BASE_URL: ${OLLAMA_URL:?Set OLLAMA_URL in .env}/v1
+      OPENAI_API_KEY: ollama
+      MODEL_NAME: ${OLLAMA_MODEL:-qwen3.8:27b}
+      MODEL_EMBEDDING_NAME: nomic-embed-text-v2-moe:latest
+      NUQ_WORKER_COUNT: "1"
+      HARNESS_STARTUP_TIMEOUT_MS: "180000"
+      LOGGING_LEVEL: warn
+    command: [node, dist/src/harness.js, --start-docker]
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      nuq-postgres:
+        condition: service_healthy
+      playwright-service:
+        condition: service_healthy
+    cpus: 1.5
+    mem_limit: 4g
+    memswap_limit: 4g
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --max-time 4 http://localhost:3002/v0/health/readiness && curl -fsS --max-time 4 http://localhost:3006/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+  playwright-service:
+    <<: *service
+    image: firecrawl-playwright:2.11.162
+    # même commit que l'image de l'API (Firecrawl v2.11.162, AGPL v3) : construit depuis l'amont
+    build: https://github.com/firecrawl/firecrawl.git#7666c1f9ae8720a6bba271e0f60b6a217f8a5210:apps/playwright-service-ts
+    init: true
+    command: [node, dist/api.js]
+    environment:
+      PORT: "3000"
+      MAX_CONCURRENT_PAGES: "1"
+      BLOCK_MEDIA: "true"
+      ALLOW_LOCAL_WEBHOOKS: "false"
+    cap_drop:
+      - ALL
+    cpus: 1.0
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    shm_size: 256m
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+
+  recherche:
+    <<: *service
+    image: firecrawl-recherche:1.0.0
+    build:
+      context: web
+      args:
+        VITE_HOME_URL: ${VITE_HOME_URL:-}
+    init: true
+    environment:
+      PORT: "8080"
+      SEARXNG_URL: http://searxng:8080
+      FIRECRAWL_URL: http://api:3002
+      OLLAMA_URL: ${OLLAMA_URL:?Set OLLAMA_URL in .env}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.8:27b}
+    cpus: 0.5
+    mem_limit: 256m
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  mcp:
+    <<: *service
+    image: firecrawl-mcp:1.0.0
+    build: mcp
+    init: true
+    environment:
+      # joint l'orchestrateur par le réseau Compose, sans repasser par le gateway
+      WEBCRAWLER_URL: http://recherche:8080
+      MCP_TRANSPORT: http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+      MCP_PATH: /mcp
+    cpus: 0.25
+    mem_limit: 256m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  searxng:
+    <<: *service
+    image: searxng/searxng:latest@sha256:e084201aa606fafce2151c8dc2844c9c3309025e90fbe7163b4f5e5183e474f0
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET in .env}
+      SEARXNG_LIMITER: "false"
+      SEARXNG_BASE_URL: http://searxng:8080/
+      # ne pas chown le dossier de configuration monté depuis le dépôt
+      FORCE_OWNERSHIP: "false"
+    volumes:
+      - ./searxng:/etc/searxng:ro
+      - ./data/searxng:/var/cache/searxng
+    cpus: 0.5
+    mem_limit: 512m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  redis:
+    <<: *service
+    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    command: [redis-server, --appendonly, "yes", --maxmemory, 192mb, --maxmemory-policy, noeviction]
+    volumes:
+      - ./data/redis:/data
+    cpus: 0.25
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  rabbitmq:
+    <<: *service
+    image: rabbitmq:3.13-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
+    hostname: rabbitmq
+    volumes:
+      - ./data/rabbitmq:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/conf.d/20-memory.conf:ro
+    cpus: 0.5
+    mem_limit: 512m
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_running]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
+
+  nuq-postgres:
+    <<: *service
+    image: firecrawl-postgres:2.11.162
+    build: https://github.com/firecrawl/firecrawl.git#7666c1f9ae8720a6bba271e0f60b6a217f8a5210:apps/nuq-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    cpus: 0.75
+    mem_limit: 1g
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -d, postgres]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

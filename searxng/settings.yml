@@ -1,0 +1,27 @@
+# Surcharges locales ; tout le reste vient des réglages amont de l'image.
+use_default_settings: true
+
+general:
+  instance_name: "Webcrawler"
+  enable_metrics: false
+
+search:
+  # Firecrawl et le backend de l'interface consomment du JSON ; l'image ne sert que du HTML par défaut.
+  formats:
+    - html
+    - json
+  autocomplete: ""
+
+server:
+  # Instance jointe uniquement par les conteneurs de l'hôte : le limiteur anti-robot
+  # rejetterait les requêtes répétées de Firecrawl et de l'interface.
+  limiter: false
+  public_instance: false
+  image_proxy: true
+
+ui:
+  default_locale: fr
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 12.0
