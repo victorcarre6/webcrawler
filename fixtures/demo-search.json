@@ -1,0 +1,58 @@
+{
+  "_note": "Fictitious demo data for scripts/capture.py: reserved example domains, invented text.",
+  "query": "how do heat pumps work in cold climates",
+  "model": "qwen3.8:27b",
+  "search": {
+    "results": [
+      {
+        "url": "https://www.example.org/guides/heat-pumps-cold-climate",
+        "title": "Heat pumps in cold climates: a practical guide",
+        "content": "Modern air-source heat pumps keep working well below freezing. This guide explains the refrigerant cycle, defrost mode and how to size a unit.",
+        "engine": "duckduckgo"
+      },
+      {
+        "url": "https://docs.example.com/energy/cop-explained",
+        "title": "Coefficient of performance (COP), explained",
+        "content": "COP is the ratio of heat delivered to electricity used. It falls as the outdoor temperature drops, but usually stays above 1.",
+        "engine": "wikipedia"
+      },
+      {
+        "url": "https://example.net/blog/defrost-cycles",
+        "title": "Why your heat pump goes into defrost mode",
+        "content": "Frost on the outdoor coil blocks airflow. A short reverse cycle melts it; well-tuned controls keep the loss small.",
+        "engine": "bing"
+      },
+      {
+        "url": "https://news.example.org/2026/backup-heat",
+        "title": "Do you still need backup heat?",
+        "content": "In the coldest regions, a small resistive backup covers rare extreme nights. Sizing for the design temperature matters more.",
+        "engine": "duckduckgo"
+      }
+    ],
+    "suggestions": ["heat pump COP vs temperature", "cold climate heat pump sizing", "heat pump defrost"]
+  },
+  "pages": {
+    "https://www.example.org/guides/heat-pumps-cold-climate": {
+      "title": "Heat pumps in cold climates: a practical guide",
+      "markdown": "# Heat pumps in cold climates\n\nA heat pump moves heat instead of producing it. Even at -15 °C, outdoor air still holds energy that the refrigerant can absorb.\n\n## The refrigerant cycle\n\n1. **Evaporator**: the cold refrigerant absorbs heat from outdoor air and evaporates.\n2. **Compressor**: compressing the vapour raises its temperature.\n3. **Condenser**: the hot vapour releases heat into the house and condenses.\n4. **Expansion valve**: the pressure drops and the cycle starts again.\n\n## What changes when it gets cold\n\n- Capacity drops: the unit delivers less heat as the outdoor temperature falls.\n- Efficiency drops too, but cold-climate models with variable-speed compressors stay efficient down to about -20 °C.\n- Frost builds up on the outdoor coil and triggers periodic defrost cycles.\n\n## Sizing\n\nSize the unit for the local design temperature, not the average winter day. An undersized unit runs its backup heater far more often."
+    },
+    "https://docs.example.com/energy/cop-explained": {
+      "title": "Coefficient of performance (COP), explained",
+      "markdown": "# Coefficient of performance\n\nThe **COP** is the heat delivered divided by the electricity consumed. A COP of 3 means three units of heat for one unit of electricity.\n\n| Outdoor temperature | Typical COP |\n|---|---|\n| 7 °C | 3.5 to 4.5 |\n| -7 °C | 2.3 to 3.0 |\n| -15 °C | 1.8 to 2.4 |\n\nA resistive heater has a COP of exactly 1, so a heat pump remains the cheaper option as long as its COP stays above 1."
+    },
+    "https://example.net/blog/defrost-cycles": {
+      "title": "Why your heat pump goes into defrost mode",
+      "markdown": "# Defrost mode\n\nWhen the outdoor coil is colder than the dew point, moisture freezes on it and blocks the airflow. The unit briefly reverses the cycle to melt the frost.\n\nGood controls start a defrost only when needed, based on coil temperature and pressure, which keeps the energy penalty to a few percent."
+    },
+    "https://news.example.org/2026/backup-heat": {
+      "title": "Do you still need backup heat?",
+      "markdown": "# Backup heat\n\nMost homes in mild and cold climates no longer need a large backup system. A small electric element covers the few hours per year below the unit's rated range.\n\nThe key decision is sizing: a heat pump matched to the design temperature rarely calls for backup heat."
+    }
+  },
+  "summary": [
+    "A heat pump moves heat from outdoor air into the house through a refrigerant cycle, so it keeps working well below freezing [1]. ",
+    "Its efficiency, the COP, falls as the outdoor temperature drops, from about 4 at 7 °C to about 2 at -15 °C, yet stays above the COP of 1 of a resistive heater [2]. ",
+    "Frost on the outdoor coil triggers short defrost cycles, which cost only a few percent with good controls [3].\n\n",
+    "In practice, sizing the unit for the local design temperature matters most: a well-sized cold-climate model rarely needs backup heat [1][4]."
+  ]
+}
