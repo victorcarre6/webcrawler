@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+.venv/
+__pycache__/
+
+# Data: only the fictitious TNR sample is versioned (stack volumes stay local)
+data/*
+!data/tnr/
+
+# Machine-specific files (host values, deploy target, latency reference, local agent instructions)
+.env
+*.local.*
+!*.local.*.example
+
+# Local development notes and tooling
+lab/
+.claude/
+
+# OS noise
+.DS_Store
